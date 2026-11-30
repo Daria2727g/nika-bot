@@ -75,7 +75,7 @@ def is_private_data_request(text):
     return any(part in text for part in (
         "персональн", "личные данные", "личную информацию", "телефон", "номера игроков",
         "контакты игроков", "контакты участник", "адрес игрок", "адрес тренер",
-        "данные игроков", "данные участник", "паспорт", "дата рождения игрок", "контакт тренера"
+        "данные игроков", "данные участник", "паспорт", "дата рождения игрок",
     ))
 
 
@@ -246,7 +246,8 @@ def faq_answer(question, team):
         item = next((item for item in knowledge if item.get("id") == 9), None)
         return item["answer"] if item else UNKNOWN
     if "подар" in text and "тренер" in text:
-        return "Можно рассмотреть книгу о волейболе или настольную игру."
+        item = next((item for item in knowledge if item.get("id") == 17), None)
+        return item["answer"] if item else UNKNOWN
     if "досуг" in text or ("после тренировк" in text and "чем" in text):
         return "После тренировки можно отдохнуть, почитать или поиграть в настольную игру."
     if "с какого возраста" in text or ("возраст" in text and ("школ" in text or "волейбол" in text)):
@@ -347,10 +348,15 @@ def resolve_reply(question, state):
     if "подар" in text and "тренер" in text:
         return faq_answer(question, None), category, "ответил"
     current_intent = detect_intent(question)
-    exact_faq = next((item.get("answer") for item in knowledge
-                      if normalize(item.get("question", "")).strip("?! .") == text.strip("?! .")), None)
-    if exact_faq and current_intent != "coach":
-        return exact_faq, category, "ответил"
+    exact_faq = next(
+        (item for item in knowledge
+         if normalize(item.get("question", "")).strip("?! .") == text.strip("?! .")),
+        None,
+    )
+    # Эти записи FAQ содержат подсказку для уточнения.
+    # Их вопросы обрабатываются через память диалога и расписание.
+    if exact_faq and exact_faq.get("id") not in {6, 10, 20, 21}:
+        return exact_faq.get("answer", UNKNOWN), category, "ответил"
     if ("перв" in text and "круг" in text and
             any(word in text for word in ("начина", "старт", "заканч", "конец"))):
         return faq_answer(question, None), category, "ответил"
@@ -386,7 +392,10 @@ def resolve_reply(question, state):
     team = state["team"]
     gender = state["gender"]
     year = state["birth_year"]
-    only_team = normalize(question) in ("ника восток", "ника юго восток", "восток", "юго восток")
+    only_team = bool(detected and not (gender or year) and re.fullmatch(
+        r"(?:(?:я из|моя команда) )?(?:ника )?(?:юго )?восток",
+        text.strip(" .!?"),
+    ))
 
     # При уточнении данных продолжаем именно незавершённый вопрос.
     if pending and only_details:
@@ -433,7 +442,7 @@ def resolve_reply(question, state):
         return match_answer(source_question, team), category, "ответил"
 
     if only_team:
-        return f"Запомнила команду: {team}.", category, "ответил"
+        return f"Запомнила команду: {team}.", category, "подтвердил команду"
     if only_details:
         return "Запомнила данные группы. Можете спросить о тренировках или тренере.", category, "ответил"
 
@@ -442,6 +451,8 @@ def resolve_reply(question, state):
 
 def respond(question, state):
     reply, category, action = resolve_reply(question, state)
+    if action == "подтвердил команду":
+        return reply, category, "ответил"
     if action != "ответил":
         return reply, category, action
 
@@ -453,4 +464,7 @@ def respond(question, state):
     generated, failed = ask_ollama(question, verified_reply=reply)
     if failed:
         return reply, category, "сбой модели"
+    match_summary = re.match(r"🏐 .+? — (.+?)\.\n\nДата: (\d{2}\.\d{2}\.\d{4})", reply)
+    if match_summary and any(normalize(fact) not in normalize(generated) for fact in match_summary.groups()):
+        return reply, category, action
     return generated, category, action
