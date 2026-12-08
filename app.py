@@ -1,7 +1,7 @@
 import streamlit as st
 
 from agent import respond
-from event_log import export_csv, get_report, log_event, timestamp
+from event_log import get_report, log_event, timestamp
 
 AGENT_RULES = (
     "Использовать расписание и сведения о группах из базы.",
@@ -13,6 +13,7 @@ AGENT_RULES = (
 )
 
 st.title("🏐 Ника — ИИ-помощник")
+st.page_link("pages/Обращения.py", label="Обращения для администратора")
 with st.expander("Правила работы Ники"):
     for rule in AGENT_RULES:
         st.write("•", rule)
@@ -55,7 +56,3 @@ if question is not None:
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.rerun()
 
-with st.expander("Обращения для администратора"):
-    for case in get_report()["queue"]:
-        st.write(case["timestamp"], case["category"], "Обращение " + case.get("case_id", "без идентификатора"))
-    st.download_button("Скачать журнал CSV", export_csv(), "events.csv", "text/csv")
