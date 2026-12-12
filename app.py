@@ -38,6 +38,8 @@ question = st.chat_input("Напиши свой вопрос...")
 if question is not None:
     received_at = timestamp()
     st.session_state.messages.append({"role": "user", "content": question})
+    with st.chat_message("user"):
+        st.write(question)
     if question.strip().lower() == "/report":
         report = get_report()
         lines = [
@@ -47,7 +49,9 @@ if question is not None:
         lines.extend(f"• {name}: {count}" for name, count in report["categories"].items())
         answer = "📊 Отчёт Ники\n\n" + "\n\n".join(lines)
     else:
-        reply, category, action = respond(question, st.session_state)
+        with st.chat_message("assistant"):
+            with st.spinner("Ника думает..."):
+                reply, category, action = respond(question, st.session_state)
         answer = f"Категория: {category}\n\n{reply}"
         try:
             log_event(category, action, received_at)
@@ -55,4 +59,3 @@ if question is not None:
             answer += "\n\nОбращение не записано. Попросите администратора проверить журнал."
     st.session_state.messages.append({"role": "assistant", "content": answer})
     st.rerun()
-
