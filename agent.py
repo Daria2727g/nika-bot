@@ -202,7 +202,7 @@ def match_answer(question, team):
         return "Такой даты не существует. Проверьте дату."
     games = schedule.get(team, [])
     all_opponents = {normalize(game["opponent"]) for matches in schedule.values() for game in matches}
-    opponent_query = re.search(r"\bс\s+([^?.,]+)", text)
+    opponent_query = re.search(r"\bс\s+(?!кем\b)([^?.,]+)", text)
     opponent = next(
         (name for name in sorted(all_opponents, key=lambda name: (-len(name), name))
          if opponent_query and re.search(rf"(?<!\w){re.escape(name)}(?!\w)", opponent_query[1])),
@@ -377,7 +377,7 @@ def resolve_reply(question, state):
             "ответил",
         )
 
-    team_text = re.split(r"\bс\s+", text, maxsplit=1)[0] if current_intent == "match" else text
+    team_text = re.split(r"\bс\s+(?!кем\b)", text, maxsplit=1)[0] if current_intent == "match" else text
     detected = detect_team(team_text)
     gender = detect_group(text)
     year = supplied_year
